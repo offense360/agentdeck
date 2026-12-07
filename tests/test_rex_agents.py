@@ -353,6 +353,28 @@ class HookMergeTest(unittest.TestCase):
             self.assertEqual(hook_agents._merge_osc([hook]), [hook])
         scan.assert_not_called()
 
+    def test_rex_location_wins_over_inherited_herdr_address(self):
+        import hook_agents
+
+        provided = {"agent": "codex", "app": "rex", "provider_location": "rex:b1", "pid": 11, "id": "rex"}
+        hook = {**provided, "id": "hook", "herdr_terminal": "t1", "title": "Rex session"}
+        editor = {"id": "editor", "agent": "codex", "app": "cursor", "pid": 11}
+        with mock.patch.object(hook_agents, "OSC7501_ENABLED", True), \
+                mock.patch.object(osc_providers, "scan", return_value=[provided]):
+            self.assertEqual(hook_agents._merge_osc([hook, editor]), [editor, provided])
+            self.assertEqual(provided["title"], "Rex session")
+            self.assertEqual(hook_agents._merge_osc([editor]), [editor, provided])
+
+    def test_shared_pid_alone_cannot_identify_a_rex_session(self):
+        import hook_agents
+
+        hook = {"agent": "codex", "pid": 11, "id": "one"}
+        other = {**hook, "id": "two"}
+        supplied = {**hook, "id": "rex", "app": "rex"}
+        with mock.patch.object(hook_agents, "OSC7501_ENABLED", True), \
+                mock.patch.object(osc_providers, "scan", return_value=[supplied]):
+            self.assertEqual(hook_agents._merge_osc([hook, other]), [hook, other, supplied])
+
     def test_child_hook_at_same_location_survives_merge(self):
         import hook_agents
 

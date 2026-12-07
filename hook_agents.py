@@ -243,10 +243,16 @@ def _merge_osc(items: list[dict]) -> list[dict]:
     for provided in provider_items:
         location = provided.get("provider_location")
         pid, agent = int(provided.get("pid") or 0), provided.get("agent")
-        matches = [d for d in items if d.get("top", True) and d.get("_ssh") is None and not d.get("herdr_terminal")
-                   and d.get("agent") == agent and
-                   ((location and d.get("provider_location") == location) or
-                    (pid and int(d.get("pid") or 0) == pid))]
+        eligible = [d for d in items if d.get("top", True) and d.get("_ssh") is None
+                    and d.get("agent") == agent and not (d.get("herdr_terminal") and not _other_app(d))
+                    and all(not d.get(k) or d[k] == provided.get(k)
+                            for k in ("app", "bundle", "term_program", "status_provider", "provider_location"))]
+        matches = [d for d in eligible if location and d.get("provider_location") == location]
+        if not matches and pid:
+            by_pid = [d for d in eligible if int(d.get("pid") or 0) == pid]
+            owners = sum(p.get("agent") == agent and int(p.get("pid") or 0) == pid for p in provider_items)
+            if owners == 1 and len(by_pid) == 1:
+                matches = by_pid
         if matches:
             best = max(matches, key=lambda d: float(d.get("updated") or 0))
             for key in ("cwd", "project", "title", "started"):
