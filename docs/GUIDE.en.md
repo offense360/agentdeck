@@ -231,6 +231,7 @@ Sessions **started after installing** show up. Pressing a tile does this:
 |---|---|
 | iTerm2, Terminal | Jumps to that exact tab |
 | VS Code, Cursor | Brings that project window forward |
+| Herdr | Windows reconciles local Herdr addresses against live state. macOS focuses the app and terminal address recorded by the hook. |
 | Ghostty and other apps | Brings the app forward |
 | Rex | Jumps to the exact session, tab and pane |
 | Another Mac | Display only |

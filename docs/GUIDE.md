@@ -231,6 +231,7 @@ python3 scripts/install-hooks.py --codex   # Codex도 함께 (기존 notify 설�
 |---|---|
 | iTerm2, 터미널 앱 | 그 탭으로 정확히 이동 |
 | VS Code, Cursor | 그 프로젝트 창을 앞으로 |
+| Herdr | Windows는 로컬 Herdr 상태로 주소를 교정합니다. macOS는 훅이 기록한 앱과 터미널 주소로 이동합니다. |
 | Ghostty 등 그 밖의 앱 | 그 앱을 앞으로 |
 | Rex | 해당 세션·탭·pane으로 정확히 이동 |
 | 다른 맥 | 화면에 표시만 돼요 |

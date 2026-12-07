@@ -306,6 +306,17 @@ def find_app_window(exe: str) -> int:
     return found[0] if found else 0
 
 
+def _herdr_executable(folder: str, exe: str) -> str:
+    local = os.environ.get("LOCALAPPDATA", "")
+    directories = [os.path.join(local, "Programs", folder)] if os.path.isabs(local) else []
+    directories.extend(p for p in os.get_exec_path() if os.path.isabs(p))
+    for directory in directories:
+        path = os.path.join(directory, exe)
+        if os.path.isfile(path):
+            return path
+    return ""
+
+
 def herdr_app() -> str:
     """Herdr 데스크톱 앱(herdr-app) 실행 파일. 앱이면서 명령줄 도구다 (ls · do …).
 
@@ -313,7 +324,7 @@ def herdr_app() -> str:
     거기 없으면 PATH 에서 찾는다.
     """
     if IS_WINDOWS:
-        path = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "herdr-app", "herdr-app.exe")
+        return _herdr_executable("herdr-app", "herdr-app.exe")
     else:
         path = os.path.expanduser("~/.local/bin/herdr-app")
     return path if os.path.exists(path) else (shutil.which("herdr-app") or path)
@@ -323,7 +334,7 @@ def herdr_core() -> str:
     """herdr-core 명령줄 도구(hc). macOS: ~/.local/bin/hc, Windows: %LOCALAPPDATA%\\Programs\\herdr-core\\hc.exe.
     거기 없으면 PATH 에서 찾는다."""
     if IS_WINDOWS:
-        path = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "herdr-core", "hc.exe")
+        return _herdr_executable("herdr-core", "hc.exe")
     else:
         path = os.path.expanduser("~/.local/bin/hc")
     return path if os.path.exists(path) else (shutil.which("hc") or path)
@@ -332,10 +343,14 @@ def herdr_core() -> str:
 def raise_herdr() -> bool:
     """Herdr 창을 맨 앞으로 (없으면 연다). macOS 는 원래대로 open -a Herdr."""
     if IS_WINDOWS:
-        return open_app(herdr_app(), "herdr-app.exe")
+        hwnd = find_app_window("herdr-app.exe")
+        if hwnd:
+            activate_hwnd(hwnd)
+            return True
+        path = herdr_app()
+        return bool(path) and open_target(path)
     try:
-        subprocess.run(["open", "-a", "Herdr"], timeout=10)
-        return True
+        return subprocess.run(["open", "-a", "Herdr"], capture_output=True, timeout=10).returncode == 0
     except Exception:
         return False
 
