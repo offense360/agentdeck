@@ -220,7 +220,8 @@ def _herdr_sessions(items: list[dict]) -> list[dict]:
     # Codex desktop conversations share one long-lived process.  A completed
     # hook record whose claimed Herdr terminal no longer maps to a live agent
     # would otherwise survive for 24 hours as a ghost idle project.
-    stale_ids = {id(d) for d in local if id(d) in herdr_hook_ids and id(d) not in matched
+    # An empty inventory can mean hc failed temporarily.
+    stale_ids = {id(d) for d in local if terminals and id(d) in herdr_hook_ids and id(d) not in matched
                  and d.get("status") in (None, "idle", "done")}
     if stale_ids:
         items[:] = [d for d in items if id(d) not in stale_ids]
@@ -448,7 +449,8 @@ def _osc_seen_terms() -> list[str]:
 
 def _herdr_seen_terms() -> list[str]:
     local = [(term, d) for term, d in list(_sessions.items())
-             if d.get("_ssh") is None and d.get("herdr_terminal")]
+             if d.get("_ssh") is None and d.get("herdr_terminal") and "/" not in d["herdr_terminal"]
+             and not _other_app(d)]
     if not local:
         return []
     focused = remote_herdr.focused_terminal()
@@ -473,7 +475,8 @@ def _terminal_seen_terms() -> list[str]:
         sessions, known = _sessions, _tab_ids.copy()
     for term, d in sessions.items():
         if d.get("_ssh") is not None or d.get("platform") != "win32" \
-                or d.get("herdr_terminal") or d.get("status_provider"):
+                or d.get("app") not in (None, "", "terminal") or d.get("status_provider") \
+                or (d.get("herdr_terminal") and not _other_app(d)):
             continue  # Herdr·Rex 세션은 각 전용 API가 본다
         key = _tab_key(term, d)
         if tab_id and known.get(key) == tab_id:
