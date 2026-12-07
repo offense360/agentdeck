@@ -18,6 +18,7 @@ class DashboardReconnectTest(unittest.TestCase):
     def test_studio_poll_returns_while_busy_then_publishes_finished_result(self):
         pending = Future()
         self.dash._studio_poll = None
+        self.dash._studio_lock = threading.RLock()
         self.dash.pool = mock.Mock()
         self.dash.pool.submit.return_value = pending
         self.dash.raw_studio = StudioState(False, [])
