@@ -240,12 +240,12 @@ def _merge_osc(items: list[dict]) -> list[dict]:
     for provided in provider_items:
         location = provided.get("provider_location")
         pid, agent = int(provided.get("pid") or 0), provided.get("agent")
-        matches = [d for d in items if d.get("_ssh") is None and not d.get("herdr_terminal")
+        matches = [d for d in items if d.get("top", True) and d.get("_ssh") is None and not d.get("herdr_terminal")
                    and d.get("agent") == agent and
                    ((location and d.get("provider_location") == location) or
                     (pid and int(d.get("pid") or 0) == pid))]
         if matches:
-            best = max(matches, key=lambda d: (bool(d.get("top", True)), float(d.get("updated") or 0)))
+            best = max(matches, key=lambda d: float(d.get("updated") or 0))
             for key in ("cwd", "project", "title", "started"):
                 if best.get(key):
                     provided[key] = best[key]
@@ -259,12 +259,13 @@ def _merge_osc(items: list[dict]) -> list[dict]:
 
 
 def state(hosts: list[str | None]) -> StudioState:
+    global _sessions
     items = [d for h in hosts for d in _scan(h)]
     if None in hosts:
         items += _herdr_sessions(items)
         items = _merge_osc(items)
     groups: dict[str, Workspace] = {}
-    _sessions.clear()
+    sessions = {}
     for d in sorted(items, key=lambda x: x.get("started", 0)):
         local = d.get("_ssh") is None
         name = d.get("project") or "?"
@@ -272,12 +273,13 @@ def state(hosts: list[str | None]) -> StudioState:
             name = f"{name} · {d.get('host', d['_ssh'])}"
         ws = groups.setdefault(name, Workspace(name, space_id=None))
         term = f"{d.get('_ssh') or 'local'}:{d['id']}"
-        _sessions[term] = d
+        sessions[term] = d
         ws.add(term, d.get("agent"), d.get("status"), bool(d.get("top", True)),
                alert_token=str(d.get("alert_token") or ""))
     _prune_tab_ids()
     # 알림·작업 중인 프로젝트를 앞쪽에 (같은 상태면 이름순)
     ordered = sorted(groups.values(), key=lambda w: (-w.attention, -w.done, -w.working, w.name))
+    _sessions = sessions
     return StudioState(True, ordered, "hooks")
 
 
@@ -292,7 +294,7 @@ def focus_session(term: str) -> bool:
         return False
     if d.get("_ssh") is not None:
         return False  # 다른 맥에서 도는 세션: 이 맥에서 창을 띄울 수 없음
-    if d.get("status_provider") and osc_providers.focus(d):
+    if OSC7501_ENABLED and d.get("status_provider") and osc_providers.focus(d):
         return True
     # A hook can know its provider before the optional provider CLI is
     # reachable.  Fall through to the ordinary app/terminal focus path.
