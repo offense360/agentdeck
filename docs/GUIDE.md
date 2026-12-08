@@ -121,10 +121,11 @@ Windows에서 달라지는 점:
 |---|---|
 | 글꼴 | 맑은 고딕 · Segoe UI · Segoe UI Emoji |
 | 화면 언어 (`"ui_lang": "auto"`) | Windows 표시 언어 |
-| 작업 현황 칸 누르기 | VS Code · Cursor는 그 프로젝트 창, 그 밖(Windows Terminal 등)은 세션이 도는 앱 창을 앞으로 |
+| 작업 현황 칸 누르기 | VS Code · Cursor는 프로젝트 창, Herdr는 해당 에이전트, Windows Terminal은 해당 세션의 탭, 그 밖은 세션의 앱 창을 앞으로 |
+| 본 알림 확인 | 깜빡이는 세션의 Windows Terminal 탭을 맨 앞에서 보고 있으면 덱에서 누른 것처럼 깜빡임이 멈춰요 (`"seen_ack": false`로 끔) |
 | 머신 페이지 | 이 PC의 CPU · 메모리 · 디스크 (원격 맥은 지금처럼 SSH) |
 | 뽀모도로 알림 | 알림 센터 토스트 + 알림음 |
-| 아직 맥에서만 | 효과음, Herdr 연동, 발표 모드(슬라이드 넘기기 · 녹음), Mole 정리, 히트맵 탭 열기 |
+| 아직 맥에서만 | 효과음, 발표 모드(슬라이드 넘기기 · 녹음), Mole 정리, 히트맵 탭 열기 |
 
 ## 3. 화면 기본 사용법
 
@@ -411,6 +412,7 @@ Google Flow와 Higgsfield는 남은 크레딧을 **웹 화면에서만** 보여�
   "higgsfield": {"enabled": false}, // Higgsfield 남은 크레딧 (2페이지)
   "aquarium_fish": 14,          // 어항 물고기 수
   "agent_source": "hooks",      // 에이전트 현황 방식: "hooks" 또는 "herdr"
+  "herdr_sessions": true,       // Windows 훅 방식에서 로컬 Herdr live 세션을 함께 표시
   "osc7501": true,               // 지원 터미널의 표준 상태 수집 (현재 공급자: Rex)
   "hooks": {
     "hosts": [null, "studio"]   // 훅 상태를 읽을 컴퓨터 (null = 이 맥)

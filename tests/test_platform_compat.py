@@ -368,7 +368,7 @@ class WindowsHookTest(unittest.TestCase):
         codex_home.mkdir()
         (codex_home / "session_index.jsonl").write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in [
             {"id": "th-1", "thread_name": "옛 이름"}, {"id": "th-2", "thread_name": "다른 대화"},
-            {"id": "th-1", "thread_name": "geon4 구현 및 검증 진행"}]), encoding="utf-8")
+            {"id": "th-1", "thread_name": "demo 구현 및 검증 진행"}]), encoding="utf-8")
         day = codex_home / "sessions" / "2026" / "11" / "21"
         day.mkdir(parents=True)
         (day / "rollout-2026-11-21T23-19-50-th-1.jsonl").write_text("{}")  # th-1 만 기록이 있는 진짜 대화
@@ -379,7 +379,7 @@ class WindowsHookTest(unittest.TestCase):
             subprocess.run(pc.python_cmd() + [str(ROOT / "hooks" / "agent_hook.py"), "codex", payload],
                            env=env, timeout=30)
         rec = json.loads((agents / "codex-th-1.json").read_text())
-        self.assertEqual(rec["title"], "geon4 구현 및 검증 진행")
+        self.assertEqual(rec["title"], "demo 구현 및 검증 진행")
         self.assertEqual(rec["status"], "done")
         self.assertFalse((agents / "codex-th-aux.json").exists(), "aux thread without rollout must be skipped")
 
@@ -426,8 +426,8 @@ class WindowsHookTest(unittest.TestCase):
 
     def test_tab_matches(self):
         self.assertTrue(pc.tab_matches("◐ jakeparkcolde-agentdeck D200H 포팅", "jakeparkcolde-agentdeck D200H 포팅"))
-        self.assertTrue(pc.tab_matches("geon4 구현 및 검증 진행 | geon4", "geon4 구현 및 검증 진행"))  # Codex
-        self.assertFalse(pc.tab_matches("geon4 구현", "geon4"))  # 앞부분만 같으면 다른 탭
+        self.assertTrue(pc.tab_matches("demo 구현 및 검증 진행 | demo", "demo 구현 및 검증 진행"))  # Codex
+        self.assertFalse(pc.tab_matches("demo 구현", "demo"))  # 앞부분만 같으면 다른 탭
         self.assertFalse(pc.tab_matches("PowerShell", ""))
 
     def test_seen_terms_picks_sessions_of_foreground_tab(self):

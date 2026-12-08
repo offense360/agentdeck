@@ -329,6 +329,52 @@ class RexFocusTest(unittest.TestCase):
 
 
 class HookMergeTest(unittest.TestCase):
+    def test_rex_location_wins_over_inherited_herdr_address(self):
+        import hook_agents
+
+        provided = {"agent": "codex", "app": "rex", "provider_location": "rex:b1", "pid": 11, "id": "rex"}
+        hook = {**provided, "id": "hook", "herdr_terminal": "t1", "title": "Rex session"}
+        editor = {"id": "editor", "agent": "codex", "app": "cursor", "pid": 11}
+        with mock.patch.object(hook_agents, "OSC7501_ENABLED", True), \
+                mock.patch.object(osc_providers, "scan", return_value=[provided]):
+            self.assertEqual(hook_agents._merge_osc([hook, editor]), [editor, provided])
+            self.assertEqual(provided["title"], "Rex session")
+            self.assertEqual(hook_agents._merge_osc([editor]), [editor, provided])
+
+    def test_shared_pid_alone_cannot_identify_a_rex_session(self):
+        import hook_agents
+
+        hook = {"agent": "codex", "pid": 11, "id": "one"}
+        other = {**hook, "id": "two"}
+        supplied = {**hook, "id": "rex", "app": "rex"}
+        with mock.patch.object(hook_agents, "OSC7501_ENABLED", True), \
+                mock.patch.object(osc_providers, "scan", return_value=[supplied]):
+            self.assertEqual(hook_agents._merge_osc([hook, other]), [hook, other, supplied])
+
+    def test_macos_seen_terms_includes_safe_provider_result(self):
+        import hook_agents
+
+        record = {"_ssh": None, "status_provider": "rex"}
+        with mock.patch.dict(hook_agents._sessions, {"local:rex-b1": record}, clear=True), \
+                mock.patch.object(hook_agents.platform_compat, "IS_WINDOWS", False), \
+                mock.patch.object(hook_agents.osc_providers, "seen", return_value=True):
+            self.assertEqual(hook_agents.seen_terms(), ["local:rex-b1"])
+
+    def test_newest_completed_agent_is_focused_before_working_agent(self):
+        import hook_agents
+        from remote_herdr import Workspace
+
+        ws = Workspace("mixed")
+        ws.add("older-done", "codex", "done")
+        ws.add("newer-done", "codex", "done")
+        ws.add("working", "claude-code", "working")
+        sessions = {"older-done": {"updated": 10}, "newer-done": {"updated": 20},
+                    "working": {"updated": 30}}
+        with mock.patch.dict(hook_agents._sessions, sessions, clear=True), \
+                mock.patch.object(hook_agents, "focus_session", return_value=True) as focus:
+            self.assertTrue(hook_agents.focus(ws))
+        focus.assert_called_once_with("newer-done")
+
     def test_osc_record_replaces_duplicate_hook_record(self):
         import hook_agents
 
@@ -352,28 +398,6 @@ class HookMergeTest(unittest.TestCase):
                 mock.patch.object(hook_agents.osc_providers, "scan") as scan:
             self.assertEqual(hook_agents._merge_osc([hook]), [hook])
         scan.assert_not_called()
-
-    def test_rex_location_wins_over_inherited_herdr_address(self):
-        import hook_agents
-
-        provided = {"agent": "codex", "app": "rex", "provider_location": "rex:b1", "pid": 11, "id": "rex"}
-        hook = {**provided, "id": "hook", "herdr_terminal": "t1", "title": "Rex session"}
-        editor = {"id": "editor", "agent": "codex", "app": "cursor", "pid": 11}
-        with mock.patch.object(hook_agents, "OSC7501_ENABLED", True), \
-                mock.patch.object(osc_providers, "scan", return_value=[provided]):
-            self.assertEqual(hook_agents._merge_osc([hook, editor]), [editor, provided])
-            self.assertEqual(provided["title"], "Rex session")
-            self.assertEqual(hook_agents._merge_osc([editor]), [editor, provided])
-
-    def test_shared_pid_alone_cannot_identify_a_rex_session(self):
-        import hook_agents
-
-        hook = {"agent": "codex", "pid": 11, "id": "one"}
-        other = {**hook, "id": "two"}
-        supplied = {**hook, "id": "rex", "app": "rex"}
-        with mock.patch.object(hook_agents, "OSC7501_ENABLED", True), \
-                mock.patch.object(osc_providers, "scan", return_value=[supplied]):
-            self.assertEqual(hook_agents._merge_osc([hook, other]), [hook, other, supplied])
 
     def test_child_hook_at_same_location_survives_merge(self):
         import hook_agents
@@ -415,16 +439,6 @@ class HookMergeTest(unittest.TestCase):
                 mock.patch.object(hook_agents.subprocess, "run") as run:
             self.assertTrue(hook_agents.focus_session("local:rex-b1"))
         run.assert_called_once_with(["open", "-b", "com.superlogical.rex"], timeout=10)
-
-    def test_macos_seen_terms_includes_safe_provider_result(self):
-        import hook_agents
-
-        record = {"_ssh": None, "status_provider": "rex"}
-        with mock.patch.dict(hook_agents._sessions, {"local:rex-b1": record}, clear=True), \
-                mock.patch.object(hook_agents.platform_compat, "IS_WINDOWS", False), \
-                mock.patch.object(hook_agents.osc_providers, "seen", return_value=True):
-            self.assertEqual(hook_agents.seen_terms(), ["local:rex-b1"])
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -18,14 +18,14 @@ import subprocess
 import sys
 import threading
 
+import osc_providers
 import platform_compat
 import remote_herdr
-import osc_providers
 from config import CFG
 from remote_herdr import StudioState, Workspace
 
 AGENTS_DIR = "~/.cache/d200/agents"
-# Windows: Herdr 안에서 도는데 훅 기록이 없는 에이전트도 덱에 올린다 (config "herdr_sessions": false 로 끔)
+# Windows: Herdr 안에서 도는데 훅 기록이 없는 에이전트도 덱에 올린다 (false 로 끌 수 있음).
 HERDR_SESSIONS = platform_compat.IS_WINDOWS and CFG.get("herdr_sessions", True)
 # Terminal providers can expose the generic OSC 7501 Program Status Protocol.
 # Rex is the first provider.  "rex_sessions" is accepted as a compatibility alias for the early implementation.
@@ -56,7 +56,7 @@ def alive(pid):
     except Exception:
         return False
 out = []
-for p in glob.glob(os.path.expanduser("%s/*.json.*")):  # abandoned atomic-write temp files
+for p in glob.glob(os.path.expanduser("%s/*.json.*")):  # 훅이 덮어쓰다 남긴 임시 파일 (1분 지나면 버려진 것)
     try:
         if time.time() - os.path.getmtime(p) > 60:
             os.remove(p)
@@ -64,7 +64,7 @@ for p in glob.glob(os.path.expanduser("%s/*.json.*")):  # abandoned atomic-write
         pass
 for p in glob.glob(os.path.expanduser("%s/*.json")):
     try:
-        with open(p) as f:  # close promptly; Windows writers cannot replace an open file
+        with open(p) as f:  # 바로 닫는다: 열려 있는 동안엔 Windows 에서 훅이 덮어쓰지 못한다
             d = json.load(f)
         if not alive(int(d.get("pid") or 0)) or time.time() - d.get("updated", 0) > %d:
             os.remove(p)
@@ -110,7 +110,7 @@ def _herdr_pid(addr: str) -> int:
 
 
 def _project_name(cwd: str, fallback: str) -> str:
-    """훅과 같은 규칙의 프로젝트 이름 (git 저장소 최상위 폴더). 훅 세션과 같은 칸에 묶이게."""
+    """훅과 같은 규칙의 프로젝트 이름. 훅 세션과 같은 칸에 묶이게 한다."""
     if cwd not in _projects:
         mod = _hook()
         try:
@@ -134,12 +134,11 @@ def _other_app(d: dict) -> bool:
 
 
 def _herdr_sessions(items: list[dict]) -> list[dict]:
-    """Herdr 안에서 도는데 훅 기록이 없는 에이전트를 세션으로 만든다 (Windows · config "herdr_sessions": false 로 끔).
+    """살아 있는 Herdr 세션을 훅 기록과 합치고, Herdr 상태와 주소를 권위값으로 쓴다.
 
-    훅을 달지 않은 에이전트나 훅을 설치하기 전에 켠 세션도 덱에 나오게 한다. 상태는 Herdr 가 아는 값을 쓴다.
-    훅 기록이 있는 세션은 터미널 주소, pid, 또는 유일한 프로젝트+에이전트 문맥으로 합친다. Codex 데스크톱은
-    여러 대화가 한 프로세스를 공유해서 오래된 HC_TERMINAL_ID 를 물려줄 수 있으므로, 다른 live 터미널이 훅의
-    프로젝트 문맥과 맞으면 그 주소로 교정한다. 작업 상태는 turn 시작도 아는 Herdr 값을 권위값으로 쓴다.
+    Codex 데스크톱은 여러 대화가 한 프로세스를 공유해 오래된 HC_TERMINAL_ID 를 물려줄 수 있다.
+    실제 Herdr 스페이스·프로젝트 문맥이 맞는 터미널로 주소를 교정하고, 더는 어느 live 터미널에도
+    대응하지 않는 완료 기록은 유령 프로젝트로 남기지 않는다.
     """
     if not HERDR_SESSIONS:
         return []
@@ -158,8 +157,6 @@ def _herdr_sessions(items: list[dict]) -> list[dict]:
         return bool(left and right and os.path.normcase(os.path.abspath(left)) ==
                     os.path.normcase(os.path.abspath(right)))
 
-    # A shared Codex app process can preserve HC_TERMINAL_ID from another
-    # conversation.  Only discard it when a better live terminal exists.
     terminal_by_addr = {t["address"]: t for t in terminals}
     for d in local:
         addr = d.get("herdr_terminal")
@@ -217,10 +214,8 @@ def _herdr_sessions(items: list[dict]) -> list[dict]:
             "herdr_terminal": addr, "top": not t.get("name") and not t.get("parent"),
             "started": 0, "_ssh": None, "_herdr_only": True,
         })
-    # Codex desktop conversations share one long-lived process.  A completed
-    # hook record whose claimed Herdr terminal no longer maps to a live agent
-    # would otherwise survive for 24 hours as a ghost idle project.
-    # An empty inventory can mean hc failed temporarily.
+
+    # An empty result can also mean a transient hc failure.  Prune ghosts only when a usable live snapshot exists.
     stale_ids = {id(d) for d in local if terminals and id(d) in herdr_hook_ids and id(d) not in matched
                  and d.get("status") in (None, "idle", "done")}
     if stale_ids:
@@ -434,27 +429,8 @@ def _remember_tab(term: str, record: dict, tab_id: str) -> None:
             _tab_ids[_tab_key(term, record)] = tab_id
 
 
-def seen_terms() -> list[str]:
-    """사람이 이미 본 세션들 (덱에서 누른 것처럼 알림을 확인한 것으로 친다).
-
-    - OSC 공급자: 공급자가 확실히 전면에 표시됐다고 판정한 세션
-    - Windows Terminal: 맨 앞 탭에서 도는 세션
-    - Herdr: 맨 앞 Herdr 창에서 보고 있는 에이전트, 또는 Herdr 창에서 이미 본 완료
-    """
-    out = _osc_seen_terms()
-    if not platform_compat.IS_WINDOWS:
-        return out
-    out += [t for t in _herdr_seen_terms() if t not in out]
-    return out + [t for t in _terminal_seen_terms() if t not in out]
-
-
-def _osc_seen_terms() -> list[str]:
-    return [term for term, d in list(_sessions.items())
-            if d.get("_ssh") is None and d.get("status_provider") and osc_providers.seen(d)]
-
-
-def _herdr_seen_terms() -> list[str]:
-    local = [(term, d) for term, d in list(_sessions.items())
+def _herdr_seen_terms(sessions: dict[str, dict]) -> list[str]:
+    local = [(term, d) for term, d in sessions.items()
              if d.get("_ssh") is None and d.get("herdr_terminal") and "/" not in d["herdr_terminal"]
              and not _other_app(d)]
     if not local:
@@ -468,22 +444,24 @@ def _herdr_seen_terms() -> list[str]:
     return out
 
 
-def _terminal_seen_terms() -> list[str]:
-    """맨 앞에 있는 Windows Terminal 탭에서 도는 세션들.
-
-    기억해 둔 탭번호가 같으면 이름이 달라도 그 탭, 아니면 이름이 같은 탭 (이때 탭번호를 새로 기억)."""
-    info = platform_compat.foreground_terminal_tab_info()
-    if not info:
-        return []
-    tab_id, tab = info
-    out = []
+def seen_terms() -> list[str]:
+    """Sessions the local user is already viewing in an OSC provider, Herdr or Windows Terminal."""
     with _session_lock:
         sessions, known = _sessions, _tab_ids.copy()
+    out = [term for term, d in sessions.items()
+           if OSC7501_ENABLED and d.get("_ssh") is None and d.get("status_provider") and osc_providers.seen(d)]
+    if not platform_compat.IS_WINDOWS:
+        return out
+    out.extend(t for t in _herdr_seen_terms(sessions) if t not in out)
+    info = platform_compat.foreground_terminal_tab_info()
+    if not info:
+        return out
+    tab_id, tab = info
     for term, d in sessions.items():
         if d.get("_ssh") is not None or d.get("platform") != "win32" \
                 or d.get("app") not in (None, "", "terminal") or d.get("status_provider") \
                 or (d.get("herdr_terminal") and not _other_app(d)):
-            continue  # Herdr·Rex 세션은 각 전용 API가 본다
+            continue
         key = _tab_key(term, d)
         if tab_id and known.get(key) == tab_id:
             out.append(term)
@@ -498,7 +476,7 @@ _hook_mod = None
 
 
 def _hook():
-    """hooks/agent_hook.py 를 모듈로 (훅과 같은 규칙을 쓰려고). 못 읽으면 None."""
+    """hooks/agent_hook.py 를 훅과 같은 규칙을 재사용할 수 있는 모듈로 읽는다."""
     global _hook_mod
     try:
         if _hook_mod is None:
@@ -515,9 +493,12 @@ def _hook():
 
 
 def _window_app(pid: int) -> tuple[int, str]:
-    """Windows: 에이전트 pid 에서 위로 올라가 창을 가진 앱 (앱 pid, 종류). 훅과 같은 규칙 (hooks/agent_hook.py)."""
+    """Windows: 에이전트 pid 에서 위로 올라가 창을 가진 앱 (앱 pid, 종류)."""
+    mod = _hook()
+    if not mod:
+        return 0, ""
     try:
-        _, _, app_pid, app = _hook()._win_lineage(start=pid)
+        _, _, app_pid, app = mod._win_lineage(start=pid)
         return app_pid, app
     except Exception:
         return 0, ""

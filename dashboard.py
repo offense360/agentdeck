@@ -975,7 +975,7 @@ class Dashboard:
             if idx < len(panes):
                 m = panes[idx]
                 with self._studio_lock:
-                    self.acked |= {(m.term, "attention"), (m.term, "done")}
+                    self.acked |= alert_keys_for_terms(self.raw_studio, [m.term])
                     self.set_studio(self.raw_studio)
                 self.render()
                 # 처음 누름: 이동 + 확대 / 같은 pane 다시 누름: 원래 배치로
@@ -1025,8 +1025,7 @@ class Dashboard:
             with self._studio_lock:
                 if self.raw_studio is not raw:
                     return
-                current = set().union(*(alert_keys(w) for w in raw.workspaces))
-                new = (alert_keys_for_terms(raw, terms) & current) - self.acked
+                new = alert_keys_for_terms(raw, terms) - self.acked
                 if not new:
                     return
                 self.acked |= new
