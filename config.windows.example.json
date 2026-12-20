@@ -1,0 +1,75 @@
+{
+  "ui_lang": "ko",
+  "device": {
+    "model": "d200h"
+  },
+  "agent_source": "hooks",
+  "hooks": {
+    "hosts": [
+      null
+    ]
+  },
+  "machines": [
+    {
+      "name": "This PC",
+      "ssh": null,
+      "mole": false
+    }
+  ],
+  "external_drives": [],
+  "studio": {
+    "enabled": false
+  },
+  "agy": {
+    "enabled": false
+  },
+  "presentation": {
+    "mic": null,
+    "save_dir": "~/Videos/agentdeck",
+    "demos": []
+  },
+  "market": {
+    "enabled": true,
+    "portfolio": [
+      "005930",
+      "000660",
+      "035420"
+    ],
+    "sectors": [
+      "반도체와반도체장비",
+      "전기제품",
+      "자동차",
+      "조선",
+      "우주항공과국방",
+      "생물공학",
+      "제약",
+      "은행",
+      "증권",
+      "소프트웨어"
+    ]
+  },
+  "home_apps": [
+    {"name": "터미널", "sub": "Windows Terminal", "icon": "terminal", "color": "#9ece6a",
+     "open": {"windows": "wt.exe", "mac": "/System/Applications/Utilities/Terminal.app"},
+     "focus": "WindowsTerminal.exe"},
+    {"name": "Herdr", "sub": "에이전트 터미널", "icon": "herdr", "color": "#e0af68",
+     "open": {"windows": "~/AppData/Local/Programs/herdr-app/herdr-app.exe"},
+     "focus": "herdr-app.exe"},
+    {"name": "Rex", "sub": "에이전트 터미널", "icon": "rex", "color": "#c0caf5",
+     "open": {"windows": "~/AppData/Local/Superlogical/Rex/rex.exe", "mac": "/Applications/Rex.app"},
+     "focus": "rex.exe"},
+    {"name": "Baalda", "sub": "", "icon": "baalda", "color": "#7aa2f7",
+     "open": {"windows": "~/AppData/Local/Baalda/desktop.exe"},
+     "focus": "desktop.exe"},
+    {"name": "Orca", "sub": "에이전트 IDE", "icon": "orca", "color": "#c0caf5",
+     "open": {"windows": "~/AppData/Local/Programs/orca/Orca.exe"},
+     "focus": "Orca.exe"}
+  ],
+  "screensaver_min": 60,
+  "screensaver_scene": "beach",
+  "aquarium_fish": 14,
+  "sound": {"enabled": false, "volume": 0.6},
+  "parcels": {"enabled": false},
+  "flow": {"enabled": false},
+  "higgsfield": {"enabled": false}
+}

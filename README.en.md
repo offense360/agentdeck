@@ -152,6 +152,8 @@ Four whole-deck scenes with matching ambience: **aquarium, fireplace, rainy wind
 
 ## 🚀 Quick start
 
+For the Windows home/work fork, use `main` from [offense360/agentdeck](https://github.com/offense360/agentdeck). See the [two-PC setup guide (Korean)](docs/WINDOWS-SYNC.md) for the shared D200H profile, pinned dependencies and update commands.
+
 ```bash
 git clone https://github.com/jakeparkcolde/agentdeck.git
 cd agentdeck

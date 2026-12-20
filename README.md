@@ -152,6 +152,8 @@ git 워크트리를 **방치 · 정리 가능 · 오래됨 · 작업 중**으로
 
 ## 🚀 빠른 시작
 
+**집·회사 Windows 동기화용 포크:** [offense360/agentdeck](https://github.com/offense360/agentdeck)의 `main`을 사용하세요. D200 재연결·알림 이동 수정, 공통 D200H 설정, 고정 패키지 버전과 설치 명령은 **[Windows 두 PC 설치·업데이트](docs/WINDOWS-SYNC.md)**에 있습니다.
+
 ```bash
 git clone https://github.com/jakeparkcolde/agentdeck.git
 cd agentdeck

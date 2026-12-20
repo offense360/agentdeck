@@ -2,7 +2,7 @@
 
 하루 한 번(그리고 대시보드가 켜질 때) GitHub 에 새 커밋이 있는지 확인한다 (git fetch).
 있으면 시계 칸에 "업데이트" 칩이 뜨고, 시계가 있는 페이지에서 넓은 칸을 2초 동안 누르고 있으면
-git pull(빨리 감기만) → 필요하면 패키지 설치 → 대시보드를 다시 켠다 (launchd 가 자동으로 다시 실행).
+git merge(빨리 감기만) → 패키지 버전 맞춤 → 대시보드를 다시 켠다 (launchd/작업 스케줄러).
 
 내 컴퓨터에서 고친 파일과 겹치면 업데이트하지 않고 이유만 알려 준다 (내 수정은 지우지 않는다).
 """
@@ -10,7 +10,9 @@ git pull(빨리 감기만) → 필요하면 패키지 설치 → 대시보드를
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -73,18 +75,26 @@ def update() -> tuple[bool, str]:
     """빨리 감기만 되는 git pull. 성공하면 (True, 요약)."""
     up = status().get("branch") or upstream()
     before = _git("rev-parse", "HEAD").stdout.strip()
-    req_before = (ROOT / "requirements.txt").read_bytes() if (ROOT / "requirements.txt").exists() else b""
     r = _git("merge", "--ff-only", up, timeout=120)
     if r.returncode != 0:
         msg = (r.stderr or r.stdout).strip().splitlines()
         hint = "내 컴퓨터에서 고친 파일과 겹쳐요" if any("overwritten" in m or "local changes" in m for m in msg) else \
             (msg[-1][:60] if msg else "업데이트 실패")
         return False, hint
-    req_after = (ROOT / "requirements.txt").read_bytes() if (ROOT / "requirements.txt").exists() else b""
-    if req_after != req_before:  # 새 패키지가 필요하면 설치
-        py = ROOT / ".venv" / "bin" / "python"
-        subprocess.run([str(py), "-m", "pip", "install", "-q", "-r", str(ROOT / "requirements.txt")],
-                       capture_output=True, timeout=600)
+    req = ROOT / "requirements.txt"
+    if sys.platform == "win32" and (ROOT / "requirements-windows.lock.txt").exists():
+        req = ROOT / "requirements-windows.lock.txt"
+    # Always reconcile dependencies, including retries after a failed install.
+    # uv virtualenvs may not contain pip. Use the interpreter actually running the dashboard.
+    uv = shutil.which("uv")
+    cmd = ([uv, "pip", "install", "--python", sys.executable] if uv else
+           [sys.executable, "-m", "pip", "install"])
+    try:
+        installed = subprocess.run([*cmd, "-q", "-r", str(req)], capture_output=True, timeout=600)
+        if installed.returncode != 0:
+            return False, "패키지 설치 실패 — 설치 스크립트로 다시 시도하세요"
+    except (OSError, subprocess.TimeoutExpired):
+        return False, "패키지 설치 실패 — 설치 스크립트로 다시 시도하세요"
     n = _git("rev-list", "--count", f"{before}..HEAD").stdout.strip()
     with _lock:
         _state.update(behind=0, subject="")
@@ -92,8 +102,8 @@ def update() -> tuple[bool, str]:
 
 
 def restart_soon(delay: float = 1.5) -> None:
-    """잠시 뒤 프로세스를 끝낸다 → launchd(KeepAlive)가 새 코드로 다시 실행."""
-    threading.Timer(delay, lambda: os._exit(0)).start()
+    """launchd restarts on exit; Windows Task Scheduler restarts only on failure (after 1 min)."""
+    threading.Timer(delay, lambda: os._exit(1 if sys.platform == "win32" else 0)).start()
 
 
 if __name__ == "__main__":

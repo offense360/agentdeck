@@ -1,5 +1,6 @@
 # 개인 설정 (config.example.json 을 복사해서 사용)
 config.json
+config.json.*.bak
 
 # 실행 산출물
 *.log

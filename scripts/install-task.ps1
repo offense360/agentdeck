@@ -27,12 +27,15 @@ $Venv = Join-Path $Root '.venv'
 $Py = Join-Path $Venv 'Scripts\python.exe'
 $Pyw = Join-Path $Venv 'Scripts\pythonw.exe'
 $Req = Join-Path $Root 'requirements.txt'
+$LockedReq = Join-Path $Root 'requirements-windows.lock.txt'
+if (Test-Path -LiteralPath $LockedReq) { $Req = $LockedReq }
 $uv = Get-Command uv -ErrorAction SilentlyContinue
 if (-not (Test-Path $Py)) {
     if ($uv) { & $uv.Source venv $Venv --python 3.12 } else { & py -3 -m venv $Venv }
     if (-not (Test-Path $Py)) { throw "could not create $Venv" }
 }
 if ($uv) { & $uv.Source pip install --python $Py -r $Req } else { & $Py -m pip install -r $Req }
+if ($LASTEXITCODE -ne 0) { throw "dependency installation failed; task was not registered" }
 if (-not (Test-Path $Pyw)) { throw "pythonw.exe not found in $Venv" }
 
 $Action = New-ScheduledTaskAction -Execute $Pyw -Argument "-X utf8 `"$Root\scripts\run_windows.py`"" -WorkingDirectory $Root

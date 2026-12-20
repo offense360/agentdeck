@@ -1,0 +1,6 @@
+# Windows D200/D200H environment verified with Python 3.12.
+# Update these versions together after testing on both PCs.
+hidapi==0.15.0
+Pillow==13.0.0
+certifi==2026.11.20
+websockets==17.4
